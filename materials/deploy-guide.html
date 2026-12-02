@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<!-- template: common -->
+<!-- placeholders: title main_content -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>学员本机部署接入指南：把码道开发的两个服务接入 AgentArts 实验链路</title>
+<style>
+@page { size: A4; margin: 2.54cm; }
+:root {
+  --font-heading: "PingFang SC", "黑体", SimHei, sans-serif;
+  --font-body: "PingFang SC", "微软雅黑", "Microsoft YaHei";
+  --size-h1: 22pt; --size-h2: 16pt; --size-h3: 14pt; --size-body: 12pt;
+  --color-text: #000000; --color-muted: #666666; --color-border: #999999;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-body); font-size: var(--size-body); line-height: 1.5; color: var(--color-text); }
+h1, h2, h3 { font-family: var(--font-heading); font-weight: bold; line-height: 1.2; margin: 2em 0 0.75em; }
+h1 { font-size: var(--size-h1); text-align: center; }
+h2 { font-size: var(--size-h2); }
+h3 { font-size: var(--size-h3); }
+p { margin: 0 0 0.6em; text-indent: 0; }
+/* 通用模板无封面节、无目录节：封面/目录是特定报告品类模板（insight_report/prd/contract 等）
+ * 的结构资产；通用模板承接的简历/信函/备忘录等短文与轻正式文档，多页封面+目录反成负担。
+ * 标题作 .cover-title 内联进正文首段居中（参照 patent/meeting_minutes 无封面设计），
+ * 避免 converter 对 section[role="cover"] 注入 --cover-top-space 顶部留白段。 */
+.cover-title { font-family: var(--font-heading); font-weight: bold; font-size: 26pt; text-align: center; text-indent: 0; margin: 0 0 0.6em; }
+table { width: 100%; border-collapse: collapse; margin: 0.8em 0; }
+th, td { border: 1px solid var(--color-border); padding: 6px 8px; font-size: var(--size-body); }
+th { background: #f2f2f2; font-family: var(--font-heading); text-align: left; }
+blockquote { border-left: 3px solid var(--color-border); padding-left: 1em; color: var(--color-muted); margin: 0.8em 0; }
+ul, ol { padding-left: 1.5em; margin: 0.6em 0; }
+li { margin: 0.25em 0; }
+section[role="body"] p { text-indent: 2em; }
+/* 内联标题不参与正文首行缩进：.cover-title 虽声明 text-indent:0，但优先级低于上面的
+ * 属性选择器规则，须以同域更高优先级显式豁免（居中大标题被 2em 缩进会整体右移） */
+section[role="body"] p.cover-title { text-indent: 0; }
+@media screen {
+  body { max-width: 800px; margin: 0 auto; padding: 0 1em; }
+}
+th, td { font-size: 10.5pt; }
+</style>
+</head>
+<body>
+<section role="body">
+<p class="cover-title">学员本机部署接入指南：把码道开发的两个服务接入 AgentArts 实验链路</p>
+<h1 id="sec-1">学员本机部署接入指南</h1>
+<p>把码道（CodeArts）开发出来的「报价服务」与「审核平台」跑在自己的电脑上，并接入 AgentArts 实验链路。</p>
+<blockquote>适用场景：你已经按指导手册用码道开发出两套程序，但不想（或不能）部署到 ECS，想直接在自己笔记本上调试整条链路。 全文口径与《企业智能体综合实验指导手册》一致，端口、路径、字段名均以手册当前版本为准。</blockquote>
+<h2 id="sec-2">一、先搞清楚链路结构，以及你卡在哪一环</h2>
+<p>整条链路的完整走向：</p>
+<table><thead><tr><th style="width:9.57%">顺序</th><th style="width:58.53%">环节</th><th style="width:21.05%">谁在跑</th><th style="width:10.85%">是否能被你本机控制</th></tr></thead><tbody><tr><td style="width:9.57%">1</td><td style="width:58.53%">客户在飞书群里 <code>@报价需求入口</code> 提需求</td><td style="width:21.05%">飞书</td><td style="width:10.85%">是</td></tr><tr><td style="width:9.57%">2</td><td style="width:58.53%">OfficeAce 专家整理需求（客户号、规格、周期、数量）</td><td style="width:21.05%">OfficeAce 云端</td><td style="width:10.85%">否</td></tr><tr><td style="width:9.57%">3</td><td style="width:58.53%">专家调用技能 <code>quote-agent-bridge</code> 把需求转给报价智能体</td><td style="width:21.05%">OfficeAce</td><td style="width:10.85%">否</td></tr><tr><td style="width:9.57%">4</td><td style="width:58.53%">报价智能体（Managed Agent）理解需求并调用工作流</td><td style="width:21.05%">AgentArts 云端</td><td style="width:10.85%">否</td></tr><tr><td style="width:9.57%">5</td><td style="width:58.53%">工作流「查价」节点请求你的报价服务</td><td style="width:21.05%">AgentArts → <strong>你的电脑</strong></td><td style="width:10.85%"><strong>是（本文重点）</strong></td></tr><tr><td style="width:9.57%">6</td><td style="width:58.53%">报价服务查 Odoo、算价、返回金额与信用校验</td><td style="width:21.05%"><strong>你的电脑</strong> + Odoo</td><td style="width:10.85%">是</td></tr><tr><td style="width:9.57%">7</td><td style="width:58.53%">工作流「推送审核」节点把报价单推到审核平台</td><td style="width:21.05%">AgentArts → <strong>你的电脑</strong></td><td style="width:10.85%"><strong>是（本文重点）</strong></td></tr><tr><td style="width:9.57%">8</td><td style="width:58.53%">审核平台落库，返回报价单号</td><td style="width:21.05%"><strong>你的电脑</strong></td><td style="width:10.85%">是</td></tr><tr><td style="width:9.57%">9</td><td style="width:58.53%">结果逐层回传，专家在飞书答复客户</td><td style="width:21.05%">飞书</td><td style="width:10.85%">否</td></tr></tbody></table>
+<p><strong>一句话抓住要害</strong>：第 5、7 两步是<strong>云上的 AgentArts 主动来访问你的电脑</strong>。所以本机部署和云服务器部署最大的差别不是"装不装得上"，而是<strong>云能不能找到你</strong>。你在自己电脑上 <code>uvicorn</code> 跑起来、浏览器能打开 <code>127.0.0.1:8000</code>，这只证明了一半——云上依然会报 502。</p>
+<h2 id="sec-3">二、动手前必须满足的四个条件</h2>
+<table><thead><tr><th style="width:21.43%">条件</th><th style="width:34.89%">怎么检查</th><th style="width:43.68%">不满足会怎样</th></tr></thead><tbody><tr><td style="width:21.43%">Python 3.10 以上</td><td style="width:34.89%"><code>python --version</code></td><td style="width:43.68%">代码里的 <code>str \| None</code> 写法会直接语法报错</td></tr><tr><td style="width:21.43%">8000、8200 两个端口空闲</td><td style="width:34.89%"><code>netstat -ano \| findstr :8000</code>，无输出即空闲</td><td style="width:43.68%">启动报 <code>address already in use</code></td></tr><tr><td style="width:21.43%">本机能访问 Odoo</td><td style="width:34.89%">浏览器打开 <code>http://<ECS_PUBLIC_IP>:8069</code> 能出登录页</td><td style="width:43.68%">服务起来了但 <code>/quote</code> 返回 502</td></tr><tr><td style="width:21.43%">有一个公网可达的出口</td><td style="width:34.89%">见第四节</td><td style="width:43.68%">云上工作流试运行必报 502/504 或提示域名被禁止</td></tr></tbody></table>
+<p><strong>关于 Python 的一个高频坑</strong>：如果 <code>python -V</code>、<code>pip install</code> 敲下去<strong>零输出也无报错</strong>，说明 <code>python</code> 被解析到了微软商店的占位程序。处理方式：</p>
+<ol><li>执行 <code>where python</code>，看第一行是否落在 <code>AppData\...\WindowsApps</code>；</li><li>是的话三选一：① 设置 → 应用 → 高级应用设置 → 应用执行别名，关掉 <code>python.exe</code> 与 <code>python3.exe</code>；② 当前窗口先 <code>set "PATH=D:\OfficeAce\tools\python;%PATH%"</code>；③ 直接用完整路径调用解释器。</li></ol>
+<p>依赖安装（两个服务合并一条即可）：</p>
+<p><code>python -m pip install fastapi "uvicorn[standard]" httpx pydantic python-docx</code></p>
+<p><code>python-docx</code> 只有审核平台需要（生成可下载的报价单），一起装掉省事。</p>
+<h2 id="sec-4">三、第一步：配置好两个服务的 config.json</h2>
+<p>两套服务<strong>各自</strong>在项目根目录（与 <code>app</code> 文件夹同级）放一份 <code>config.json</code>，内容结构相同：</p>
+<p><code>{<br>  "odoo": {<br>    "url": "http://<ECS_PUBLIC_IP>:8069",<br>    "db": "odoo-huawei-test",<br>    "user": "你的 Odoo 登录邮箱",<br>    "password": "你的 Odoo 密码"<br>  }<br>}</code></p>
+<p>要点：</p>
+<ol><li><strong><code>url</code> 不要带结尾斜杠</strong>，程序会自己处理，但带了容易在拼接时出双斜杠。</li><li><strong><code>db</code> 必须是真实存在的数据库名</strong>，填错时表现为登录 Odoo 失败，而不是"配置错误"。</li><li>报价服务支持一个可选项 <code>"write_back": true</code>，开启后每次报价会额外在 Odoo 里建一张 <code>sale.order</code>。<strong>调试阶段建议关闭</strong>（不写或写 false），否则会产生大量测试单据。</li><li><code>config.json</code> 必须存为 <strong>UTF-8 无 BOM</strong>。用记事本另存时留意编码选项，BOM 会导致 JSON 解析失败。</li></ol>
+<h2 id="sec-5">四、第二步：让云上的 AgentArts 能找到你的电脑</h2>
+<p>这是本机部署唯一需要额外解决的事，三种方案按推荐度排序：</p>
+<h3 id="sec-6">方案 A：内网穿透（推荐给学员）</h3>
+<p>在你电脑上把 8000、8200 <strong>两个端口各开一条隧道</strong>，会拿到两个公网域名（通常是 <code>https://xxxx.cpolar.cn</code> 这类形式）。常见工具有 cpolar、natapp、frp，任选其一，以各自官方文档为准。</p>
+<p>要注意三点：</p>
+<ol><li><strong>两个端口必须分别映射</strong>，不能只映射 8000——否则第 7 步推送审核照样 502。</li><li><strong>穿透后的地址里不再有 8000/8200</strong>。填工作流时要填 <code>//xxxx.cpolar.cn</code>，不能填 <code>//xxxx.cpolar.cn:8000</code>。</li><li>免费版域名通常会变化（重启后重新分配）。<strong>一变就要回去改工作流节点</strong>，这是最容易反复踩的坑。</li></ol>
+<h3 id="sec-7">方案 B：本机有独立公网 IP</h3>
+<p>直接把 <code>//你的公网IP:8000</code> 和 <code>//你的公网IP:8200</code> 填进工作流。同时必须：</p>
+<ol><li>启动时用 <code>--host 0.0.0.0</code>（默认监听 <code>127.0.0.1</code>，只有本机能访问）；</li><li>在 Windows 防火墙放行这两个端口（入站规则）；</li><li>如果电脑在路由器后面，还要在路由器上做端口映射。</li></ol>
+<h3 id="sec-8">方案 C：干脆部署到 ECS</h3>
+<p>那就回到手册的云服务器部署路线，本文后面的第五、六节同样适用，只是把"你的地址"换成 ECS 公网 IP。</p>
+<p><strong>平台侧的硬约束</strong>：AgentArts 工作流的域名栏<strong>不接受</strong> <code>127.0.0.1</code>、<code>localhost</code>、<code>0.0.0.0</code>，也不接受"服务地址"这类占位文字，会直接提示域名被禁止。必须是真正公网可达的地址。</p>
+<h2 id="sec-9">五、第三步：启动两个服务</h2>
+<p>先确认目录结构（以报价服务为例，审核平台同理，只是根目录换成它自己的）：</p>
+<p><code>quote-service\<br>├── config.json<br>├── requirements.txt<br>└── app\<br>    ├── __init__.py<br>    ├── main.py<br>    ├── config.py<br>    ├── odoo.py<br>    ├── pricing.py<br>    └── ...</code></p>
+<p>在<strong>项目根目录</strong>（能看到 <code>app</code> 文件夹的那一层）执行：</p>
+<p><code>uvicorn app.main:app --host 0.0.0.0 --port 8000</code></p>
+<p>审核平台换端口即可：</p>
+<p><code>uvicorn app.main:app --host 0.0.0.0 --port 8200</code></p>
+<p>看到 <code>Uvicorn running on http://0.0.0.0:8000</code> 即启动成功。<strong>这个终端窗口要一直开着</strong>，关掉服务就停了。另开一个终端做后续验证。</p>
+<p>两个服务要<strong>同时运行</strong>，所以要开两个终端窗口，或分两个命令行标签页。</p>
+<p>启动后立刻自测：</p>
+<p><code>curl http://127.0.0.1:8000/health</code></p>
+<p>预期返回：</p>
+<p><code>{"status":"ok","products":&lt;产品数&gt;,"customers":&lt;客户数&gt;}</code></p>
+<p>返回这个就说明：服务起来了、Odoo 连上了、产品与客户数据都读到了。<strong>三个信息全绿再往下走</strong>，否则先修这一步。</p>
+<h2 id="sec-10">六、第四步：改 AgentArts 工作流的两个节点</h2>
+<p>打开你的工作流，进入编辑态，改这两处：</p>
+<table><thead><tr><th style="width:8.11%">节点</th><th style="width:8.11%">方法</th><th style="width:40.09%">域名栏</th><th style="width:43.69%">路径栏</th></tr></thead><tbody><tr><td style="width:8.11%">查价</td><td style="width:8.11%"><code>POST</code></td><td style="width:40.09%"><code>//你的地址:8000</code>（穿透则 <code>//xxxx.cpolar.cn</code>）</td><td style="width:43.69%"><code>quote?customer_code={{customer_code}}&amp;items={{items}}</code></td></tr><tr><td style="width:8.11%">推送审核</td><td style="width:8.11%"><code>POST</code></td><td style="width:40.09%"><code>//你的地址:8200</code>（穿透则另一条域名）</td><td style="width:43.69%"><code>api/quotations?payload={{payload}}</code></td></tr></tbody></table>
+<p>规则与坑：</p>
+<ol><li><strong>域名栏只填到端口</strong>（或穿透域名），不要把路径塞进去；<strong>路径栏不要以斜杠开头</strong>。</li><li><strong>参数走 URL query，不要放进请求体</strong>。平台的变量渲染会把数组多包一层花括号并序列化成单引号字面量，请求体模板会整体失效——这是实测确认的平台缺陷，绕不过去。服务端已经做了宽松解析来兜住这种变形，但前提是参数从 query 进来。</li><li>两个节点都要加请求头：<code>Content-Type</code> 与 <code>application/json; charset=utf-8</code> 分两栏填写。</li><li><strong>改完必须点发布</strong>。不发布的话运行态仍在用旧配置，表现为工作流"秒失败"（几百毫秒就返回错误），很容易误判成服务挂了。</li></ol>
+<h2 id="sec-11">七、第五步：如果智能体是你自己建的，还要改两处地址</h2>
+<table><thead><tr><th style="width:31.98%">位置</th><th style="width:38.06%">改什么</th><th style="width:29.96%">说明</th></tr></thead><tbody><tr><td style="width:31.98%">报价智能体的提示词【职责】第 7 条</td><td style="width:38.06%">选品查询命令里的 <code>http://你的地址:8000/products</code></td><td style="width:29.96%">不改的话智能体会去查旧地址，选品环节报错</td></tr><tr><td style="width:31.98%">技能 <code>quote-agent-bridge</code> 的 <code>config.json</code></td><td style="width:38.06%"><code>quote_agent_url</code>、<code>quote_agent_api_key</code></td><td style="width:29.96%">只有你自己新建了智能体才需要改</td></tr></tbody></table>
+<p>技能配置有两点必须注意：</p>
+<ol><li><strong>有两份副本</strong>：开发目录里一份，实际生效的是 OfficeAce 技能目录下那份（<code>D:\OfficeAce\.office-claw\skills\quote-agent-bridge\config.json</code>）。<strong>只改开发目录那份等于没改</strong>。</li><li><strong><code>quote_agent_url</code> 必须换成你自己智能体的运行时地址</strong>，格式是平台给定的调用路径，智能体名称变了这里也要跟着变。Key 是<strong>智能体自己的</strong> Key，不是工作流的 Key，两者不通用。</li></ol>
+<h2 id="sec-12">八、第六步：按四级顺序自测，别跳级</h2>
+<p>自测顺序很重要——从下往上逐级排，出问题时才能立刻定位在哪一层。</p>
+<h3 id="sec-13">第 1 级：本机服务是否正常</h3>
+<p><code>curl http://127.0.0.1:8000/health<br>curl http://127.0.0.1:8200/</code></p>
+<p>8200 根路径返回的是一个 HTML 列表页。<strong>注意</strong>：8000 服务的根路径 <code>/</code> 不提供任何内容，访问会返回 <code>{"detail":"Not Found"}</code>，这是正常的，不是故障——它的入口是 <code>/health</code>、<code>/products</code>、<code>/quote</code>、<code>/report</code>。</p>
+<h3 id="sec-14">第 2 级：报价接口能否算对</h3>
+<p><code>curl -X POST http://127.0.0.1:8000/quote ^<br>  -H "Content-Type: application/json; charset=utf-8" ^<br>  -d "{\"customer_code\":\"C002\",\"items\":[{\"product_name\":\"s6.large.2.linux (cn-north-4)\",\"period\":\"3y\",\"quantity\":1,\"months\":1}]}"</code></p>
+<p>（上面是 cmd 写法，PowerShell 请用 <code>Invoke-RestMethod</code> 配 <code>-Body</code>，注意中文引号转义。）</p>
+<p>预期拿到含 <code>subtotal</code>、<code>total</code>、<code>credit_limit</code>、<code>over_credit</code> 的完整报价 JSON。</p>
+<p>三个易错点：</p>
+<ul><li><code>product_name</code> 必须与 Odoo 里的产品名<strong>完全一致</strong>，包括末尾的 <code> (cn-north-4)</code>。少一个空格都会查不到产品。</li><li><code>period</code> 只能是 <code>monthly</code>、<code>1y</code>、<code>2y</code>、<code>3y</code> 之一。</li><li><code>months</code> 表示"买几个月"，包月时填实际月数，包年填 1。<strong>如果你的服务返回 400 提示字段缺失，说明代码是早期版本</strong>，需按手册补齐该字段与服务端默认值处理。</li></ul>
+<h3 id="sec-15">第 3 级：云上工作流能否访问到你</h3>
+<p>在工作流里点试运行，直接看"查价"节点的输出。</p>
+<ul><li><code>status_code = 200</code>：通了，继续验证"推送审核"节点。</li><li><code>502/504</code>：云访问不到你的地址。回第四节检查穿透是否在线、域名是否变了、启动是否用了 <code>--host 0.0.0.0</code>、防火墙是否放行。</li><li><code>422</code>：请求体能到但结构不合规，重点查 <code>items</code> 是否被当成字符串传进去了。</li></ul>
+<h3 id="sec-16">第 4 级：飞书全链路</h3>
+<p>在飞书群里 <code>@报价需求入口 C002 买 3 年 s6.large.2.linux 1 台多少钱</code>。</p>
+<p>预期：专家整理需求 → 智能体算价 → 你的两个服务被调用 → 飞书返回一段中文答复，含实付金额与报价单号，<strong>且不夹杂英文推理过程</strong>。</p>
+<h2 id="sec-17">九、常见问题对照表</h2>
+<table><thead><tr><th style="width:27.35%">现象</th><th style="width:25.51%">最可能原因</th><th style="width:47.15%">处理</th></tr></thead><tbody><tr><td style="width:27.35%">浏览器打不开穿透域名</td><td style="width:25.51%">隧道已断开或域名已重新分配</td><td style="width:47.15%">重开隧道，拿到新域名后<strong>同步改工作流两个节点</strong></td></tr><tr><td style="width:27.35%">本机能开、云上报 502</td><td style="width:25.51%">启动用的是默认 <code>127.0.0.1</code></td><td style="width:47.15%">改 <code>--host 0.0.0.0</code> 重启</td></tr><tr><td style="width:27.35%">本机能开、云上报 504</td><td style="width:25.51%">请求到不了，或服务处理超时</td><td style="width:47.15%">先确认防火墙/路由器放行，再查 Odoo 是否响应慢</td></tr><tr><td style="width:27.35%">工作流几百毫秒就失败</td><td style="width:25.51%">改完节点<strong>没点发布</strong></td><td style="width:47.15%">重新发布工作流后再试</td></tr><tr><td style="width:27.35%"><code>/quote</code> 返回 400「只有包月支持月数」</td><td style="width:25.51%">选了包年却又传了 <code>months &gt; 1</code></td><td style="width:47.15%">包年统一传 <code>months: 1</code></td></tr><tr><td style="width:27.35%"><code>/quote</code> 返回 400「字段 product_name 不能为空」</td><td style="width:25.51%">产品名带错了空格或漏了 <code> (cn-north-4)</code></td><td style="width:47.15%">用 <code>/products?keyword=</code> 查到的名字<strong>原样复制</strong></td></tr><tr><td style="width:27.35%"><code>/health</code> 返回 502</td><td style="width:25.51%">Odoo 连不上</td><td style="width:47.15%">核对 <code>config.json</code> 的 url/db/user/password，先在浏览器登录 Odoo 验证</td></tr><tr><td style="width:27.35%">服务启动报 <code>address already in use</code></td><td style="width:25.51%">端口被占</td><td style="width:47.15%"><code>netstat -ano \| findstr :8000</code> 找到 PID 并结束，或整体换端口并同步改所有调用地址</td></tr><tr><td style="width:27.35%">所有请求被拦成一张 HTML 页</td><td style="width:25.51%">企业网络代理拦截</td><td style="width:47.15%">设置 <code>HTTPS_PROXY</code>（含认证信息）后重试；或换网络</td></tr><tr><td style="width:27.35%"><code>/report</code> 查出来是空报表</td><td style="width:25.51%">Odoo 账号缺「所有单据」权限组，被记录规则过滤</td><td style="width:47.15%">给账号加销售订单读权限（<code>group_sale_salesman_all_leads</code> 一类），重登后重试</td></tr><tr><td style="width:27.35%">专家答复里夹着英文思考过程</td><td style="width:25.51%">智能体事件未按类型过滤</td><td style="width:47.15%">属智能体侧解析问题，与本机部署无关</td></tr></tbody></table>
+<h2 id="sec-18">十、收工前的检查清单</h2>
+<p>逐项打勾，全绿即表示本机部署已完整接入链路：</p>
+<ul><li>[ ] <code>python --version</code> 显示 3.10 以上，且不是商店占位程序</li><li>[ ] 两个项目根目录各有 <code>config.json</code>，Odoo 四项配置正确、UTF-8 无 BOM</li><li>[ ] 两个服务均以 <code>--host 0.0.0.0</code> 启动，终端窗口保持开启</li><li>[ ] <code>http://127.0.0.1:8000/health</code> 返回 <code>status: ok</code> 且产品数、客户数非零</li><li>[ ] <code>http://127.0.0.1:8200/</code> 能打开列表页</li><li>[ ] Odoo 账号具备销售订单读权限（缺则 <code>/report</code> 返回空报表）</li><li>[ ] 两条穿透隧道在线（或端口已对外放行），地址公网可达</li><li>[ ] 工作流两个节点的域名与路径已按新地址改好，<strong>且已发布</strong></li><li>[ ] 智能体提示词里的 <code>8000/products</code> 地址已同步</li><li>[ ] 技能 <code>config.json</code>（<strong>生效的那一份</strong>）的 url 与 Key 指向自己的智能体</li><li>[ ] 工作流试运行两个节点均返回 200</li><li>[ ] 飞书全链路跑通，答复为纯中文且含金额与单号</li></ul>
+<h2 id="sec-19">十一、本机部署与云服务器部署的差别一览</h2>
+<table><thead><tr><th style="width:13.59%">维度</th><th style="width:38.11%">云服务器（手册主线）</th><th style="width:48.30%">学员本机（本文）</th></tr></thead><tbody><tr><td style="width:13.59%">启动参数</td><td style="width:38.11%"><code>--host 127.0.0.1</code> 也可（前面有 Nginx 或直连）</td><td style="width:48.30%"><strong>必须</strong> <code>--host 0.0.0.0</code></td></tr><tr><td style="width:13.59%">公网可达性</td><td style="width:38.11%">天然具备，配安全组即可</td><td style="width:48.30%">需内网穿透或公网 IP + 端口映射</td></tr><tr><td style="width:13.59%">地址稳定性</td><td style="width:38.11%">固定 IP，配一次长期有效</td><td style="width:48.30%">穿透域名可能每次重启都变，<strong>每次都要回改工作流</strong></td></tr><tr><td style="width:13.59%">长期运行</td><td style="width:38.11%">可挂后台常驻</td><td style="width:48.30%">关窗口即停，不适合演示前一天挂机</td></tr><tr><td style="width:13.59%">适合阶段</td><td style="width:38.11%">联调、演示、验收</td><td style="width:48.30%">开发自测、单点排查</td></tr><tr><td style="width:13.59%">排障重点</td><td style="width:38.11%">安全组、Nginx 转发</td><td style="width:48.30%">穿透在线状态、域名变化、防火墙</td></tr></tbody></table>
+<p><strong>给学员的建议</strong>：开发阶段用本机跑通逻辑即可；进入联调和演示阶段，尽量迁到有固定公网地址的环境，否则演示当天域名一变，链路就断了。</p>
+</section>
+</body>
+</html>

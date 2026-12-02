@@ -1,0 +1,8 @@
+{
+  "odoo": {
+    "url": "http://<ECS_PUBLIC_IP>:8069",
+    "db": "odoo-huawei-test",
+    "user": "<OWNER_EMAIL>",
+    "password": "<REPLACE_WITH_TEACHER_PASSWORD>"
+  }
+}

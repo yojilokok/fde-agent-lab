@@ -1,0 +1,63 @@
+# AI生成
+# ============================================================
+# 使用方法：将本文件内容复制到仓库根目录，重命名为 .gitignore
+# 生成时间：2026-11-18（配套 github-upload-plan/PLAN.md）
+# ============================================================
+
+# --- 密钥与环境（绝不入库）---
+.env
+.env.*
+*.key
+skills/quote-agent-bridge/config.json
+config.local.json
+
+# --- 运行时产物 ---
+__pycache__/
+*.pyc
+*.pyo
+*.log
+*.log.*
+logs/
+
+# --- 打包物（zip 内含历史密钥，禁止入库）---
+*.zip
+
+# --- 临时/探针脚本模式（执行时如有新增按此扩展）---
+probe_*.py
+diag_*.py
+mock_*.py
+peek_*.py
+verify_*.py
+fix_*.py
+repair_*.py
+audit_*.py
+scan_*.py
+trace_*.py
+debug_*.py
+
+# --- 零碎输出 ---
+cb_*.txt
+check_*.txt
+*_err.txt
+*_out.txt
+num_*.txt
+pyv*.txt
+py_run*.txt
+pyok.txt
+
+# --- 官方文档抓取副本 ---
+llms_*.txt
+
+# --- 工作区元资料 ---
+.agent_history/
+.office-claw/
+.fix_scratch/
+.github-upload-plan/
+github-upload-plan/
+
+# --- OS / Office 临时文件 ---
+Thumbs.db
+.DS_Store
+~$*.docx
+~$*.xlsx
+~$*.pptx
